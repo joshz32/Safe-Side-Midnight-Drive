@@ -1,0 +1,1576 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Safe Side: Midnight Drive (8-bit)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    * { image-rendering: pixelated; }
+    body{
+      margin:0; background:#07090f;
+      font-family:"Press Start 2P",ui-monospace,monospace;
+      display:grid; place-items:center; height:100vh;
+    }
+    #wrap{ width:min(1000px,96vw); }
+
+    /* ── Canvas ── */
+    canvas{
+      width:100%; height:auto; image-rendering:pixelated;
+      border:4px solid #c9b14a;
+      border-radius:0;
+      background:#0a0d18;
+      box-shadow:6px 6px 0 #000;
+      display:block;
+    }
+
+    /* ── Top HUD ── */
+    .hud{
+      display:flex; justify-content:space-between; align-items:center;
+      margin:6px 0;
+    }
+    .hud-title{
+      font-size:9px; letter-spacing:.05em; color:#c9b14a;
+    }
+    #status{ font-size:8px; color:#74ff9a; }
+
+    /* ── Controls bar ── */
+    .controls-bar{
+      display:flex; align-items:stretch; gap:0;
+      background:#0b0f1f;
+      border:3px solid #c9b14a;
+      box-shadow:4px 4px 0 #000;
+      margin:6px 0 0;
+      overflow:hidden;
+    }
+    .controls-label{
+      font-size:7px; letter-spacing:.1em; text-transform:uppercase;
+      color:#0b0f1f; background:#c9b14a;
+      padding:8px 10px;
+      display:flex; align-items:center;
+      white-space:nowrap;
+      flex-shrink:0;
+    }
+    .controls-group{
+      display:flex; align-items:center; gap:0;
+      flex:1; padding:0 10px;
+    }
+    .ctrl-item{
+      display:flex; align-items:center; gap:6px;
+      padding:6px 10px;
+      border-right:2px solid #1a2040;
+    }
+    .ctrl-item:last-child{ border-right:none; }
+    .ctrl-action{ font-size:7px; color:#9aa6ff; }
+    .kbd{
+      font-family:"Press Start 2P",ui-monospace,monospace;
+      font-size:7px;
+      color:#c9b14a;
+      background:#0e1230;
+      border:2px solid #c9b14a;
+      box-shadow:2px 2px 0 #000;
+      padding:3px 6px;
+      border-radius:0;
+      white-space:nowrap;
+    }
+    .rule-badge{
+      margin-left:auto;
+      display:flex; align-items:center; gap:6px;
+      font-size:7px; color:#0b0f1f;
+      background:#ff3b62;
+      border-left:3px solid #c9000a;
+      padding:0 12px;
+      white-space:nowrap;
+      flex-shrink:0;
+    }
+    .rule-badge::before{ content:"! "; }
+
+    /* ── Decision bar ── */
+    #decisionBar{
+      position:fixed; top:10px; left:50%; transform:translateX(-50%);
+      width:min(960px,96vw);
+      display:none; z-index:6;
+      background:#0b0f1f;
+      border:3px solid #6ee7ff;
+      box-shadow:6px 6px 0 #000;
+      color:#e9edff; padding:10px 12px;
+      border-radius:0;
+    }
+    #decisionTitle{
+      margin:0 0 6px; font-size:8px; color:#6ee7ff;
+      display:flex; justify-content:space-between; gap:10px; align-items:center;
+      border-bottom:2px solid #1a2a40; padding-bottom:6px;
+    }
+    #slowTag{ font-size:7px; color:#ff3b62; }
+    #decisionPrompt{ margin:8px 0; font-size:8px; line-height:1.8; color:#cfd6ff; }
+    .decisionChoices{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .dBtn{
+      width:100%; text-align:left;
+      background:#0e1230; color:#e9edff;
+      border:2px solid #6ee7ff;
+      box-shadow:3px 3px 0 #000;
+      border-radius:0;
+      padding:10px; cursor:pointer;
+      font-family:"Press Start 2P",ui-monospace,monospace;
+      font-size:7px; line-height:1.7;
+      transition:none;
+    }
+    .dBtn:hover{ background:#1a2a50; box-shadow:1px 1px 0 #000; transform:translate(2px,2px); }
+    .dBtn:active{ transform:translate(3px,3px); box-shadow:none; }
+
+    .pixel-font{ font-family:"Press Start 2P",ui-monospace,monospace; font-size:10px; line-height:1.6; }
+    @keyframes popIn{
+      0%  { transform:scale(0.6); opacity:0; }
+      33% { transform:scale(1.05); opacity:1; }
+      66% { transform:scale(0.98); }
+      100%{ transform:scale(1); opacity:1; }
+    }
+    @keyframes fadeIn{
+      0%  { opacity:0; }
+      100%{ opacity:1; }
+    }
+
+    #resultOverlay{
+      position:fixed; inset:0; display:none; place-items:center;
+      background:rgba(0,0,0,.92); z-index:9; padding:16px;
+      animation:fadeIn .15s steps(3) forwards;
+    }
+    #resultCard.animate-in{ animation:popIn .2s steps(4) forwards; }
+    #resultCard{
+      width:min(960px,96vw);
+      background:#0a0d18;
+      border:4px solid #c9b14a;
+      border-radius:0;
+      box-shadow:8px 8px 0 #000;
+      padding:0;
+      display:grid;
+      grid-template-columns: 220px 1fr;
+      align-items:start;
+      font-family:"Press Start 2P",ui-monospace,monospace;
+      transform-origin:center center;
+      overflow:hidden;
+    }
+    #resultImg{
+      width:220px; height:220px;
+      border-radius:0;
+      border-right:4px solid #c9b14a;
+      background:#0b0f1f;
+      image-rendering:pixelated;
+      object-fit:cover;
+      display:none;
+    }
+    #resultText{ padding:16px; }
+    #resultText h3{
+      margin:0 0 0; font-size:8px; color:#c9b14a;
+      background:#c9b14a; color:#0a0d18;
+      padding:6px 10px; margin:-16px -16px 12px;
+      letter-spacing:.08em;
+    }
+    #resultText p{ margin:0; font-size:8px; color:#cfd6ff; line-height:1.9; white-space:pre-line; }
+    #resultTag{ margin-top:12px; font-size:7px; color:#6ee7ff; border-top:2px solid #1a2040; padding-top:8px; }
+    #resultBtn{
+      margin-top:14px;
+      background:#74ff9a; color:#071015;
+      border:3px solid #000;
+      border-radius:0;
+      padding:12px; cursor:pointer; font-size:8px; width:100%;
+      font-family:"Press Start 2P",monospace;
+      box-shadow:4px 4px 0 #000;
+      letter-spacing:.05em;
+    }
+    #resultBtn:hover{ transform:translate(2px,2px); box-shadow:2px 2px 0 #000; }
+    #resultBtn:active{ transform:translate(4px,4px); box-shadow:none; }
+
+    #failOverlay{
+      position:fixed; inset:0; display:none; place-items:center;
+      background:rgba(0,0,0,.92); z-index:10; padding:16px;
+      animation:fadeIn .15s steps(3) forwards;
+    }
+    #failCard.animate-in{ animation:popIn .2s steps(4) forwards; }
+    #failCard{
+      width:min(720px,96vw);
+      background:#0e060a;
+      border:4px solid #ff3b62;
+      border-radius:0;
+      box-shadow:8px 8px 0 #000;
+      padding:0;
+      font-family:"Press Start 2P",monospace;
+      transform-origin:center center;
+      overflow:hidden;
+    }
+    #failTitle{
+      font-size:9px; margin:0;
+      background:#ff3b62; color:#0e060a;
+      padding:8px 14px;
+      letter-spacing:.08em;
+    }
+    #failMsg{ margin:0; font-size:8px; line-height:1.9; color:#ffd1dc; padding:14px; }
+    #failSmall{ font-size:7px; color:#ff3b62; border-top:2px solid #2a0a12; padding:8px 14px; }
+    #playAgainBtn{
+      margin:0; width:100%;
+      background:#ff3b62; color:#0e060a;
+      border:0; border-top:3px solid #000;
+      border-radius:0;
+      padding:13px; cursor:pointer; font-size:8px;
+      font-family:"Press Start 2P",monospace;
+      box-shadow:none; letter-spacing:.05em;
+      display:block;
+    }
+    #playAgainBtn:hover{ background:#ff6080; }
+    #playAgainBtn:active{ background:#cc1a35; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div class="hud">
+      <div class="hud-title">Safe Side: Midnight Drive</div>
+      <div id="status"></div>
+    </div>
+    <canvas id="game" width="640" height="360"></canvas>
+    <div class="controls-bar">
+      <span class="controls-label">Controls</span>
+      <div class="controls-group">
+        <div class="ctrl-item">
+          <span class="kbd">↑</span><span class="kbd">↓</span>
+          <span class="ctrl-action">Steer</span>
+        </div>
+        <div class="ctrl-sep"></div>
+        <div class="ctrl-item">
+          <span class="kbd">Space</span>
+          <span class="ctrl-action">Brake</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="decisionBar" aria-live="polite">
+    <div id="decisionTitle">
+      <div><strong id="decisionTitleText">Decision</strong></div>
+      <div id="slowTag">⚠ Slow motion</div>
+    </div>
+    <p id="decisionPrompt"></p>
+    <div class="decisionChoices">
+      <button class="dBtn" id="decisionA"></button>
+      <button class="dBtn" id="decisionB"></button>
+    </div>
+  </div>
+
+  <div id="resultOverlay" aria-hidden="true">
+    <div id="resultCard">
+      <img id="resultImg" alt="Result image" />
+      <div id="resultText">
+        <h3 id="resultTitle">Result</h3>
+        <p id="resultBody">…</p>
+        <div id="resultTag">Tip: safety first.</div>
+        <button id="resultBtn">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="failOverlay" aria-hidden="true">
+    <div id="failCard">
+      <h2 id="failTitle">EYES ON THE ROAD.</h2>
+      <p id="failMsg">You hit the barrier. That kind of slip can kill someone.</p>
+      <div id="failSmall">Stay focused. Stay in your lane. Then try again.</div>
+      <button id="playAgainBtn">Play Again</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ========= LOW-RES RENDER =========
+  const LOW_W = 240, LOW_H = 135;
+
+  const PAL = {
+    bg0:"#070913", bg1:"#0b0f24", glow:"#111a3a",
+    road:"#141824", road2:"#101427",
+    border:"#0b0f1c", dash:"#dfe6ff",
+    yellow:"#c9b14a", danger:"#ff3b62",
+    headlight:"#ffe9a8", ok:"#74ff9a",
+    car:"#ffb74a", carTop:"#e08a2a",
+    teal:"#6ee7ff", mint:"#8cffc6",
+    puddle:"#9aa6ff", white:"#e9edff", dim:"#b9c2ff",
+    grass:"#0b1a12", city:"#0b1030", house:"#0a0d20",
+    sideWalk:"#101a3a"
+  };
+
+  // ========= GAME CONFIG =========
+  const TARGET_PLAY_SECONDS = 90;
+
+  // faster feel
+  const BASE_SPEED  = 310;
+  const BRAKE_SPEED = 190;
+
+  const DECISION_SLOW_FACTOR = 0.38;
+  const DECISION_GRACE_SECONDS = 5;
+
+  const CAM_FOLLOW_STRENGTH = 0.40;
+  const CAM_MAX_SHIFT = 18;
+
+  // ========= CANVAS =========
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const low = document.createElement("canvas");
+  low.width = LOW_W; low.height = LOW_H;
+  const g = low.getContext("2d");
+
+  ctx.imageSmoothingEnabled = false;
+  g.imageSmoothingEnabled = false;
+
+  const W = canvas.width, H = canvas.height;
+  const sx = W / LOW_W, sy = H / LOW_H;
+
+  // ========= UI =========
+  const statusEl = document.getElementById("status");
+
+  const decisionBar = document.getElementById("decisionBar");
+  const decisionTitleText = document.getElementById("decisionTitleText");
+  const decisionPrompt = document.getElementById("decisionPrompt");
+  const decisionA = document.getElementById("decisionA");
+  const decisionB = document.getElementById("decisionB");
+
+  const resultOverlay = document.getElementById("resultOverlay");
+  const resultCard = document.getElementById("resultCard");
+  const resultImg = document.getElementById("resultImg");
+  const resultTitle = document.getElementById("resultTitle");
+  const resultBody = document.getElementById("resultBody");
+  const resultTag = document.getElementById("resultTag");
+  const resultBtn = document.getElementById("resultBtn");
+
+  const failOverlay = document.getElementById("failOverlay");
+  const playAgainBtn = document.getElementById("playAgainBtn");
+
+  // ========= INPUT =========
+  const keys = new Set();
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowUp","ArrowDown","Space","ShiftLeft","ShiftRight","KeyQ","KeyE"].includes(e.code)) e.preventDefault();
+
+    // quick-time decisions: Q -> choice A, E -> choice B
+    if (deciding && !gameFrozen){
+      if (e.code === "KeyQ") { handleDecisionPick("A"); return; }
+      if (e.code === "KeyE") { handleDecisionPick("B"); return; }
+    }
+
+    keys.add(e.code);
+  }, {passive:false});
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+  // ========= WORLD =========
+  const road = {
+    height: 212,
+    get top(){ return (H - this.height) / 2; },
+    get centerY(){ return this.top + this.height/2; }
+  };
+
+  const car = { x:110, y:0, w:38, h:22, vy:0, maxVy:320 };
+
+  const fx = { rainT:0 };
+
+  // ========= RESULT IMAGES (extract ZIP into ./images) =========
+  const BARRIER_IMG = "images/barrier_hit.png";
+  const TOO_LATE_IMG = "images/too_late_focus.png";
+  const RUN_COMPLETE_IMG = "images/home_safe.png";
+  const CONE_BARRIER_IMG = "images/cone_barrier.png";
+  const CAR_SPRITE = "images/car_sprite.png";
+
+  const RESULT_IMAGES = {
+    left_turn_yield:       { good:"images/good_1.png",             bad:"images/bad_1.png" },
+    ped_crosswalk_rain:    { good:"images/kidhit_centered_1.png",  bad:"images/bad_2.png" },
+    emergency_vehicle:     { good:"images/good_3.png",             bad:"images/bad_3.png" },
+    bike_blind_spot:       { good:"images/good_4.png",             bad:"images/bad_4.png" },
+    wet_stopping_distance: { good:"images/good_5.png",             bad:"images/bad_5.png" },
+    school_zone:           { good:"images/good_6.png",             bad:"images/bad_6.png" }
+  };
+
+  const imgCache = new Map();
+  function loadImage(src){
+    if (!src) return null;
+    if (imgCache.has(src)) return imgCache.get(src);
+    const im = new Image();
+    im.src = src;
+    imgCache.set(src, im);
+    return im;
+  }
+  Object.values(RESULT_IMAGES).forEach(v => { loadImage(v.good); loadImage(v.bad); });
+  loadImage(BARRIER_IMG);
+  loadImage(TOO_LATE_IMG);
+  loadImage(RUN_COMPLETE_IMG);
+  loadImage(CONE_BARRIER_IMG);
+  loadImage(CAR_SPRITE);
+
+  // ========= STATE =========
+  let finished = false;
+  let gameFrozen = false;
+  let barrierFailActive = false;
+
+  let startTime = performance.now();
+  let elapsed = 0;
+  let gameTime = 0;
+  let roadOffset = 0;
+
+  let currentEvent = null;
+  let deciding = false;
+  let decisionStartGameTime = 0;
+  let decisionSwapped = false;
+
+  let camY = 0;
+
+  // ========= ADVANCED MAP SYSTEM =========
+  // We build a scrolling "route" out of chunks. Chunks get different rules/props based on segment:
+  // Highway -> City -> Neighborhood -> Home street.
+  const SEGMENTS = [
+    { name:"HIGHWAY",      from:0.00, to:0.33, mode:"highway" },
+    { name:"CITY",         from:0.33, to:0.66, mode:"city" },
+    { name:"NEIGHBORHOOD", from:0.66, to:0.90, mode:"neighborhood" },
+    { name:"HOME",         from:0.90, to:1.00, mode:"home" }
+  ];
+
+  function progress01(){ return Math.min(1, Math.max(0, roadOffset / (BASE_SPEED * TARGET_PLAY_SECONDS))); }
+  function segmentForProgress(p){
+    for (const s of SEGMENTS) if (p >= s.from && p < s.to) return s;
+    return SEGMENTS[SEGMENTS.length-1];
+  }
+
+  // ========= LANES + CONES (highway only) =========
+  // Road divided into 4 equal lanes (2 per side). Player uses bottom two.
+  const LANE_H = () => road.height / 4;
+  const LANE_BAND_TOP = () => road.centerY;
+  const LANE_BAND_BOT = () => road.top + road.height - car.h;
+  function laneCenterYs(){
+    const lh = LANE_H();
+    return [road.centerY + lh * 0.5, road.centerY + lh * 1.5];
+  }
+  function currentLaneIndex(){
+    const [y0, y1] = laneCenterYs();
+    return Math.abs(car.y - y0) < Math.abs(car.y - y1) ? 0 : 1;
+  }
+  let cones = [], nextConeAtCamX = 0;
+
+  function spawnConeIfNeeded(){
+    if (deciding || gameFrozen) return;
+    const camX = roadOffset / sx;
+    if (camX < nextConeAtCamX) return;
+    const coneX = camX + LOW_W + 50;
+    // don't place cones within 250px of any event setpiece
+    const CLEARANCE = 250;
+    for (const ev of activeEvents){
+      if (Math.abs(eventWorldX(ev) - coneX) < CLEARANCE) return;
+    }
+    const lane = Math.random() < 0.5 ? 0 : 1;
+    cones.push({ x: coneX, lane });
+    nextConeAtCamX = camX + 100 + Math.random() * 250;
+  }
+
+  function laneTopBottom(laneIdx){
+    const q2 = road.top + road.height * 0.50; // center line
+    const q3 = road.top + road.height * 0.75; // lane divider
+    const q4 = road.top + road.height - 5;    // just inside bottom road border
+    return laneIdx === 0 ? [q2, q3] : [q3, q4];
+  }
+
+  function drawCones(){
+    if (!cones.length) return;
+    const camX = roadOffset / sx;
+    g.globalAlpha = 0.95;
+    for (const cone of cones){
+      const sxC = Math.floor(cone.x - camX + LOW_W * 0.35);
+      if (sxC < -50 || sxC > LOW_W + 50) continue;
+      const [laneTop, laneBot] = laneTopBottom(cone.lane);
+      const rtLow = toLowY(yDraw(laneTop));
+      const rbLow = toLowY(yDraw(laneBot));
+      const laneH = rbLow - rtLow;
+      const step = Math.max(2, Math.floor(laneH / 3));
+      for (let i = 0; i < 3; i++){
+        const y = rtLow + Math.floor(laneH * (i + 1) / 4);
+        pxRect(sxC, y - 2, 2, 3, PAL.danger);
+        pxRect(sxC - 2, y + 1, 6, 2, PAL.danger);
+        pxRect(sxC - 2, y + 3, 6, 1, PAL.yellow);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  function checkConeCollisions(){
+    if (!cones.length || gameFrozen) return;
+    const camX = roadOffset / sx;
+    const carSX = toLowX(car.x);
+    const laneIdx = currentLaneIndex();
+    for (const cone of cones){
+      if (cone.lane !== laneIdx) continue;
+      const sxC = Math.floor(cone.x - camX + LOW_W * 0.35);
+      if (Math.abs(sxC - carSX) <= 3){
+        gameFrozen = true;
+        deciding = false;
+        currentEvent = null;
+        decisionBar.style.display = "none";
+        openResultOverlay({
+          title:"CONE HIT",
+          body:"You hit a cone and lost control, spinning into the barrier.\n\nChange lanes early when you see obstructions.",
+          tip:"Restart and switch lanes to avoid cones.",
+          imgSrc:CONE_BARRIER_IMG,
+          isWrong:true
+        });
+        return;
+      }
+    }
+  }
+
+  // Low-res world is horizontal; we treat "distance" as roadOffset (px).
+  const CHUNK_W = 36;              // width in low-res pixels
+  const CHUNK_AHEAD = 14;          // keep this many chunks ahead
+  const CHUNK_BEHIND = 6;          // keep this many behind
+  let chunks = [];
+
+  function rngFrom(seed){
+    // tiny deterministic-ish RNG from a float seed
+    let t = seed % 1;
+    return () => (t = (t * 9301 + 49297) % 233280) / 233280;
+  }
+
+  function currentMode(){
+    if (currentEvent) return currentEvent.id;
+    return segmentForProgress(progress01()).mode;
+  }
+
+  function ensureChunks(){
+    const camX = roadOffset / sx;         // convert to low-res-ish movement
+    const left = camX - CHUNK_W * CHUNK_BEHIND;
+    const right = camX + CHUNK_W * CHUNK_AHEAD;
+
+    // drop far chunks
+    chunks = chunks.filter(c => c.x + CHUNK_W >= left && c.x <= right);
+
+    // find coverage
+    let minX = Infinity, maxX = -Infinity;
+    for (const c of chunks){ minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x); }
+
+    if (!chunks.length){
+      // seed around current view
+      const base = Math.floor(camX / CHUNK_W) * CHUNK_W;
+      for (let i=-CHUNK_BEHIND;i<CHUNK_AHEAD;i++){
+        chunks.push(makeChunk(base + i*CHUNK_W));
+      }
+      return;
+    }
+
+    // fill left
+    while (minX > left){
+      const newX = minX - CHUNK_W;
+      chunks.push(makeChunk(newX));
+      minX = newX;
+    }
+    // fill right
+    while (maxX < right){
+      const newX = maxX + CHUNK_W;
+      chunks.push(makeChunk(newX));
+      maxX = newX;
+    }
+  }
+
+  function makeChunk(x){
+    const p = progress01();
+    const seg = segmentForProgress(p);
+    const r = rngFrom((x/9999) + p*3.17);
+
+    // base chunk props depend on segment
+    const props = [];
+
+    // roadside ground style
+    const ground =
+      seg.mode === "city" ? "sidewalk" :
+      seg.mode === "home" ? "driveways" :
+      "grass";
+
+    // add repeating props
+    if (seg.mode === "highway"){
+      // guardrails + big light poles
+      if (r() < 0.9) props.push({t:"pole", side:"top"});
+      if (r() < 0.9) props.push({t:"pole", side:"bottom"});
+      if (r() < 0.30) props.push({t:"sign", side: r()<0.5?"top":"bottom", text: r()<0.5?"EXIT":"SLOW"});
+      if (r() < 0.22) props.push({t:"billboard", side:"top"});
+      if (r() < 0.18) props.push({t:"car_other", lane: r()<0.5?"top":"bottom", dx: 10 + Math.floor(r()*14) });
+    } else if (seg.mode === "city"){
+      // buildings + street lamps + cross streets
+      if (r() < 0.85) props.push({t:"lamp", side:"top"});
+      if (r() < 0.85) props.push({t:"lamp", side:"bottom"});
+      if (r() < 0.55) props.push({t:"building_row"});
+      if (r() < 0.22) props.push({t:"parked", side:"bottom"});
+      if (r() < 0.16) props.push({t:"crossstreet"});
+    } else if (seg.mode === "neighborhood"){
+      // houses + trees + stop signs sometimes
+      if (r() < 0.65) props.push({t:"house", side:"top"});
+      if (r() < 0.65) props.push({t:"house", side:"bottom"});
+      if (r() < 0.55) props.push({t:"tree", side: r()<0.5?"top":"bottom"});
+      if (r() < 0.14) props.push({t:"sign", side:"top", text:"STOP"});
+      if (r() < 0.10) props.push({t:"crosswalk"});
+    } else if (seg.mode === "home"){
+      // driveway lights + fences + "home" end landmark
+      if (r() < 0.65) props.push({t:"fence", side:"top"});
+      if (r() < 0.65) props.push({t:"fence", side:"bottom"});
+      if (r() < 0.35) props.push({t:"driveway", side:"bottom"});
+      if (r() < 0.25) props.push({t:"porch", side:"bottom"});
+    }
+
+    return { x, segMode: seg.mode, ground, props };
+  }
+
+  // ========= EVENTS =========
+  // Fixed order, fixed progress triggers so you always drive toward each event
+  const allEvents = [
+    {
+      id:"left_turn_yield",
+      at:0.18,
+      title:"Intersection: Left-turn conflict",
+      prompt:"Yellow light. Another driver is already turning through the intersection.",
+      A:{ text:"Accelerate to catch the turn.", correct:false,
+          badLong:"You rushed a yellow into an intersection while someone else had the right of way.\n\nThat creates a high-speed side-impact crash (T-bone), one of the deadliest types of collisions.\n\nYellow means prepare to stop. Don’t gamble with lives." },
+      B:{ text:"Slow down and let them finish.", correct:true,
+          prevent:"a side-impact (T-bone) crash",
+          lesson:"Intersections are where most fatal mistakes happen.\n\nSlow down on yellow. Yield if someone is already turning. You prevented a deadly side-impact crash." }
+    },
+    {
+      id:"ped_crosswalk_rain",
+      at:0.36,
+      title:"Crosswalk in rain",
+      prompt:"Rain + night. A kid is near the crosswalk at the edge of your headlights.",
+      A:{ text:"Keep speed, they’ll wait.", correct:false,
+          badLong:"Low visibility + wet road = longer stopping distance.\n\nYou kept speed and couldn’t stop in time. A kid was hit.\n\nNear crosswalks: slow early, brake early." },
+      B:{ text:"Brake early and stop.", correct:true, prevent:"kid hit",
+          lesson:"You slowed down and stopped early.\n\nIn rain and at night, safe driving means expecting people you can’t see yet. You prevented kid hit." }
+    },
+    {
+      id:"emergency_vehicle",
+      at:0.52,
+      title:"Siren behind you",
+      prompt:"A siren is approaching fast from behind. Every second matters for emergencies.",
+      A:{ text:"Ignore it and keep going.", correct:false,
+          badLong:"You blocked an emergency vehicle.\n\nThat delays help for someone in danger. Seconds matter.\n\nStay calm, signal, and pull over safely." },
+      B:{ text:"Signal and pull over safely.", correct:true, prevent:"a delayed emergency response",
+          lesson:"You moved over safely and created a clear lane.\n\nThat decision can save lives. Calm actions: mirrors → signal → slow → move over." }
+    },
+    {
+      id:"bike_blind_spot",
+      at:0.64,
+      title:"Right turn across bike lane",
+      prompt:"A bike lane runs beside you. Turning without checking can trap a cyclist.",
+      A:{ text:"Turn immediately, no time to check.", correct:false,
+          badLong:"You turned across a bike lane without checking blind spots.\n\nThat causes a right-hook collision, which is deadly for cyclists.\n\nSignal early and check mirrors and your blind spot." },
+      B:{ text:"Check mirrors + blind spot, then turn.", correct:true, prevent:"a cyclist collision",
+          lesson:"You checked mirrors and blind spot before crossing the bike lane.\n\nSignal early. Slow down. Only turn when the lane is clear." }
+    },
+    {
+      id:"wet_stopping_distance",
+      at:0.76,
+      title:"Wet road hazard",
+      prompt:"The road is slick and a stop line is coming up faster than it looks.",
+      A:{ text:"Brake late.", correct:false,
+          badLong:"Braking late on wet pavement causes skids.\n\nYou slid past the stop line into the intersection.\n\nWet roads require earlier braking and smooth control." },
+      B:{ text:"Slow early + brake smoothly.", correct:true, prevent:"a skid-through at an intersection",
+          lesson:"You slowed early and braked smoothly, keeping traction.\n\nPlanning ahead prevents skids, especially in rain." }
+    },
+    {
+      id:"school_zone",
+      at:0.88,
+      title:"School zone",
+      prompt:"School zone. Someone can step out unexpectedly, even if you think it’s empty.",
+      A:{ text:"Speed up, no one’s out.", correct:false,
+          badLong:"Assuming it’s safe in a school zone gets people hurt.\n\nHigher speed = longer stopping distance + worse injuries.\n\nSlow down and scan constantly." },
+      B:{ text:"Reduce speed and scan sidewalks.", correct:true, prevent:"a surprise pedestrian incident",
+          lesson:"You reduced speed and scanned sidewalks.\n\nThat buys reaction time if someone steps out. In school zones, safety is #1." }
+    }
+  ];
+
+  function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+  function lerp(a,b,t){ return a + (b-a)*t; }
+
+  // Pick 3 random events (no repeats) spaced at 0.25 / 0.55 / 0.82
+  function pickRandomEvents(){
+    const pool = [...allEvents];
+    for (let i = pool.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const positions = [0.28, 0.60, 0.90];
+    return pool.slice(0, 3).map((ev, i) => ({ ...ev, at: positions[i] }));
+  }
+
+  let activeEvents = [];
+  let decisions=[], eventIndex=0;
+
+  // ========= OVERLAYS =========
+  let wrongChoiceRestart = false;
+
+  function openResultOverlay({title, body, tip, imgSrc, isWrong}){
+    gameFrozen = true;
+    wrongChoiceRestart = !!isWrong;
+
+    resultTitle.textContent = title;
+    resultBody.textContent = body;
+    resultTag.textContent = tip;
+
+    const im = loadImage(imgSrc);
+    if (im && im.complete && im.naturalWidth > 0){
+      resultImg.style.display = "block";
+      resultImg.src = imgSrc;
+    } else {
+      resultImg.style.display = "none";
+      resultImg.removeAttribute("src");
+    }
+
+    resultBtn.textContent = isWrong ? "Restart" : "Continue";
+    resultCard.classList.remove("animate-in");
+    resultOverlay.style.display = "grid";
+    resultCard.offsetHeight;
+    resultCard.classList.add("animate-in");
+  }
+
+  function closeResultOverlay(){
+    resultOverlay.style.display = "none";
+    if (wrongChoiceRestart){
+      initRun();
+      return;
+    }
+    gameFrozen = false;
+  }
+  resultBtn.addEventListener("click", closeResultOverlay);
+
+  function barrierFail(){
+    if (barrierFailActive) return;
+    barrierFailActive = true;
+    gameFrozen = true;
+    deciding = false;
+    currentEvent = null;
+    decisionBar.style.display = "none";
+
+    openResultOverlay({
+      title:"BARRIER HIT",
+      body:"You drifted out of your lane and struck the barrier.\n\nSmall mistakes at speed can be deadly. Stay in your lane and keep your eyes up.",
+      tip:"Restart and keep the car in the bottom lane only.",
+      imgSrc:BARRIER_IMG,
+      isWrong:true
+    });
+  }
+  playAgainBtn.addEventListener("click", () => initRun());
+
+  // ========= DECISION UI =========
+  function startDecision(ev){
+    deciding = true;
+    decisionStartGameTime = gameTime;
+    currentEvent = ev;
+
+    decisionSwapped = Math.random() < 0.5;
+    decisionTitleText.textContent = ev.title;
+    decisionPrompt.textContent = ev.prompt;
+    decisionA.textContent = "Q - " + (decisionSwapped ? ev.B.text : ev.A.text);
+    decisionB.textContent = "E - " + (decisionSwapped ? ev.A.text : ev.B.text);
+
+    decisionBar.style.display = "block";
+    decisionA.onclick = () => handleDecisionPick("A");
+    decisionB.onclick = () => handleDecisionPick("B");
+  }
+
+  function endDecision(){
+    deciding = false;
+    decisionBar.style.display = "none";
+    currentEvent = null;
+    eventIndex++;
+  }
+
+  function handleDecisionPick(pick){
+    if (!deciding || !currentEvent) return;
+
+    const ev = currentEvent;
+    // resolve which choice was actually picked based on swap state
+    const chosen = decisionSwapped
+      ? (pick === "A" ? ev.B : ev.A)
+      : (pick === "A" ? ev.A : ev.B);
+    const isCorrect = chosen.correct;
+    const imgs = RESULT_IMAGES[ev.id] || {};
+
+    if (!isCorrect){
+      decisionBar.style.display = "none";
+      deciding = false;
+
+      openResultOverlay({
+        title:"BAD CHOICE",
+        body: chosen.badLong || "That choice leads to harm.",
+        tip:"Safety is #1. Restart and pick the safer option.",
+        imgSrc: imgs.bad,
+        isWrong:true
+      });
+      return;
+    }
+
+    decisions.push({ title: ev.title, choice: chosen.text, prevented: ev.B.prevent, lesson: ev.B.lesson });
+
+    endDecision();
+
+    const isLastEvent = eventIndex >= activeEvents.length;
+
+    if (isLastEvent){
+      finished = true;
+      const summary = decisions.map((d, i) =>
+        `${i + 1}) ${d.title}\n` +
+        `You chose: "${d.choice}"\n` +
+        `Why it was right: ${d.lesson}\n` +
+        `How it made the road safer: You prevented ${d.prevented}, protecting everyone around you.`
+      ).join("\n\n");
+      openResultOverlay({
+        title:"YOU MADE IT HOME",
+        body:"You drove safely and made the right calls.\n\n" + summary,
+        tip:"Every right decision on the road protects real lives.",
+        imgSrc: RUN_COMPLETE_IMG,
+        isWrong:false
+      });
+    } else {
+      openResultOverlay({
+        title:"SAFE CHOICE",
+        body: "You prevented " + ev.B.prevent + ".\n\n" + ev.B.lesson,
+        tip:"Click Continue to keep driving.",
+        imgSrc: imgs.good,
+        isWrong:false
+      });
+    }
+  }
+
+  // ========= INIT RUN =========
+  function initRun(){
+    activeEvents = pickRandomEvents();
+    decisions = [];
+    eventIndex = 0;
+
+    elapsed = 0;
+    gameTime = 0;
+    roadOffset = 0;
+
+    // start bottom lane centered
+    car.y = road.centerY + (road.height/4) - (car.h/2);
+    car.vy = 0;
+
+    finished = false;
+    gameFrozen = false;
+    barrierFailActive = false;
+
+    deciding = false;
+    currentEvent = null;
+    decisionBar.style.display = "none";
+    failOverlay.style.display = "none";
+    resultOverlay.style.display = "none";
+
+    camY = 0;
+
+    chunks = [];
+    cones = [];
+    nextConeAtCamX = 0;
+    oncomingCars = [];
+    nextOncomingTime = 0;
+    startTime = performance.now();
+  }
+
+  // ========= DRAW HELPERS =========
+  function pxRect(x,y,w,h,c){ g.fillStyle=c; g.fillRect(x,y,w,h); }
+  function pxText(t,x,y,c=PAL.white,s=8){
+    g.fillStyle=c;
+    g.font=`${s}px ui-monospace, Menlo, Consolas, monospace`;
+    g.fillText(t,x,y);
+  }
+  function toLowX(x){ return Math.floor(x / sx); }
+  function toLowY(y){ return Math.floor(y / sy); }
+  function yDraw(y){ return y - camY; }
+
+  // ========= ADVANCED MAP DRAW =========
+  function drawSkyAndMood(t, seg){
+    // shift background tone per segment to make it obvious the map is changing
+    const base = seg.mode === "city" ? PAL.bg1 : PAL.bg0;
+    pxRect(0,0,LOW_W,LOW_H, base);
+
+    // gradient band
+    g.globalAlpha = seg.mode==="city" ? 0.40 : 0.30;
+    pxRect(0,18,LOW_W,18,PAL.glow);
+    g.globalAlpha = 1;
+
+    // stars on highway/neighborhood/home, fewer in city
+    const starCount = seg.mode==="city" ? 14 : 40;
+    g.globalAlpha = 0.25;
+    for (let i=0;i<starCount;i++){
+      const x = (i*17 + (t*8)) % LOW_W;
+      const y = (i*7) % 34;
+      pxRect(x|0, y|0, 1, 1, PAL.dash);
+    }
+    g.globalAlpha = 1;
+  }
+
+  function drawMinimap(){
+    if (!activeEvents.length) return;
+    const p = progress01();
+    const x = 6, y = 6, w = 72, h = 12;
+
+    // bar ends at the 3rd event (home); scale progress to that
+    const endAt = activeEvents[activeEvents.length - 1].at;
+    const barX = x + 4;
+    const barW = w - 14;
+    const filledP = Math.min(1, p / endAt);
+
+    g.globalAlpha = 0.92;
+    pxRect(x, y, w, h, "#0b0f1f");
+    g.strokeStyle = "#2b3560";
+    g.strokeRect(x, y, w, h);
+
+    // progress bar track + fill
+    g.globalAlpha = 0.85;
+    pxRect(barX, y+7, barW, 2, "#101a3a");
+    pxRect(barX, y+7, Math.floor(barW * filledP), 2, PAL.yellow);
+
+    // event 1 and 2 markers (ticks)
+    for (let i = 0; i < activeEvents.length - 1; i++){
+      const ev = activeEvents[i];
+      const mx = barX + Math.floor(barW * (ev.at / endAt));
+      const col = p >= ev.at ? PAL.ok : PAL.teal;
+      pxRect(mx, y+5, 1, 5, col);
+    }
+
+    // home icon at the 3rd event (right end of bar)
+    const hx = barX + barW - 4;
+    const hy = y + 2;
+    const homeCol = p >= endAt ? PAL.ok : PAL.dim;
+    pxRect(hx+1, hy+3, 6, 5, homeCol);
+    pxRect(hx,   hy+3, 1, 4, homeCol);
+    pxRect(hx+7, hy+3, 1, 4, homeCol);
+    pxRect(hx+3, hy+5, 2, 3, PAL.border);
+    pxRect(hx+1, hy+2, 6, 1, PAL.yellow);
+    pxRect(hx+2, hy+1, 4, 1, PAL.yellow);
+    pxRect(hx+3, hy,   2, 1, PAL.yellow);
+
+    g.globalAlpha = 1;
+  }
+
+  function drawRoad(){
+    const rt = toLowY(yDraw(road.top));
+    const rh = Math.max(1, Math.floor(road.height / sy));
+    const cy = toLowY(yDraw(road.centerY));
+
+    // road fill with subtle alternating texture
+    pxRect(0, rt, LOW_W, rh, PAL.road);
+    g.globalAlpha = 0.16;
+    for (let x=0;x<LOW_W;x+=10){
+      pxRect(x, rt, 5, rh, PAL.road2);
+    }
+    g.globalAlpha = 1;
+
+    // borders
+    pxRect(0, rt-3, LOW_W, 3, PAL.border);
+    pxRect(0, rt+rh, LOW_W, 3, PAL.border);
+
+    // hazard stripes on borders
+    g.globalAlpha = 0.62;
+    const stripe = Math.floor((roadOffset / 16) % 8);
+    for (let x=-stripe; x<LOW_W; x+=8){
+      pxRect(x, rt+1, 4, 2, PAL.danger);
+      pxRect(x, rt+rh-3, 4, 2, PAL.danger);
+    }
+    g.globalAlpha = 1;
+
+    // center line
+    pxRect(0, cy, LOW_W, 2, PAL.yellow);
+
+    // dashed lane dividers — one per side, evenly at quarter heights
+    g.fillStyle = PAL.dash;
+    const dashW = 10, gap = 8;
+    const off = Math.floor((roadOffset / 9) % (dashW + gap));
+    // top side inner divider (between top two lanes)
+    const q1 = toLowY(yDraw(road.top + road.height * 0.25));
+    for (let x = -off; x < LOW_W; x += dashW + gap){
+      g.fillRect(x, q1, dashW, 1);
+    }
+    // bottom side inner divider (between bottom two lanes)
+    const q3 = toLowY(yDraw(road.top + road.height * 0.75));
+    for (let x = -off; x < LOW_W; x += dashW + gap){
+      g.fillRect(x, q3, dashW, 1);
+    }
+  }
+
+  // ── shared car sprite (facing right; pass flipped=true for oncoming) ──
+  function drawCarSprite(x, y, w, h, bod, topC, flipped){
+    const win  = "#7adcf5";
+    const hub  = "#2e3050";
+    const whl  = "#111220";
+    const hlt  = PAL.headlight;
+    const tlt  = PAL.danger;
+    const chr  = "#fff5cc";
+
+    if (flipped){
+      g.save();
+      g.translate(x + w, 0);
+      g.scale(-1, 1);
+      x = 0;
+    }
+
+    pxRect(x+2,    y+h,   w-3, 1, "rgba(0,0,0,0.18)"); // shadow
+    pxRect(x,      y+3,   w,   h-4, bod);
+    pxRect(x,      y+3,   w,   1,   topC);              // top shading
+    pxRect(x,      y+h-2, w,   1,   topC);              // bottom shading
+    pxRect(x+3,    y+1,   w-6, 3,   topC);              // roof slab
+    pxRect(x+3,    y,     w-6, 1,   topC);              // roof top
+    pxRect(x+4,    y+1,   3,   2,   win);               // rear window
+    pxRect(x+w-6,  y+1,   2,   2,   win);               // windshield
+    pxRect(x+4,    y+1,   3,   1,   "#aaeeff");         // rear glare
+    pxRect(x+w-6,  y+1,   2,   1,   "#aaeeff");         // windshield glare
+    pxRect(x+w/2|0,y+3,   1,   h-5, topC);              // door seam
+    pxRect(x+w-2,  y+4,   2,   2,   hlt);               // headlights
+    pxRect(x+w-1,  y+4,   1,   1,   chr);
+    pxRect(x+w-2,  y+3,   2,   1,   chr);
+    pxRect(x,      y+4,   2,   2,   tlt);               // taillights
+    pxRect(x,      y+3,   2,   1,   "#ff8096");
+    pxRect(x+1,    y+h-3, 4,   1,   topC);              // rear arch
+    pxRect(x+w-5,  y+h-3, 4,   1,   topC);              // front arch
+    pxRect(x+1,    y+h-2, 4,   2,   whl);               // rear wheel
+    pxRect(x+2,    y+h-1, 2,   1,   hub);
+    pxRect(x+w-5,  y+h-2, 4,   2,   whl);               // front wheel
+    pxRect(x+w-4,  y+h-1, 2,   1,   hub);
+
+    if (flipped) g.restore();
+  }
+
+  function drawCar(){
+    const x = toLowX(car.x);
+    const y = toLowY(yDraw(car.y));
+    const w = Math.max(14, Math.floor(car.w / sx));
+    const h = Math.max(9, Math.floor(car.h / sy));
+
+    drawCarSprite(x, y, w, h, PAL.car, PAL.carTop, false);
+
+    // headlight beam
+    g.globalAlpha = 0.12;
+    g.fillStyle = PAL.headlight;
+    g.beginPath();
+    g.moveTo(x + w, y + Math.floor(h / 2));
+    g.lineTo(LOW_W, y - 4);
+    g.lineTo(LOW_W, y + h + 4);
+    g.closePath();
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  // ── oncoming traffic ──────────────────────────────────────────────────────
+  const ONCOMING_COLORS = [
+    { body:"#e05555", roof:"#aa2222" },
+    { body:"#5588e0", roof:"#2255bb" },
+    { body:"#55c077", roof:"#228844" },
+    { body:"#e0c055", roof:"#aa8822" },
+    { body:"#cc55e0", roof:"#992299" },
+    { body:"#e0e0e0", roof:"#aaaaaa" },
+    { body:"#55d4e0", roof:"#229aaa" },
+    { body:"#e07755", roof:"#aa4422" },
+  ];
+
+  let oncomingCars = [];
+  let nextOncomingTime = 0;
+
+  function spawnOncomingIfNeeded(){
+    if (gameFrozen || gameTime < nextOncomingTime) return;
+    const col = ONCOMING_COLORS[Math.floor(Math.random() * ONCOMING_COLORS.length)];
+    // randomly pick top outer or top inner lane
+    const laneCenter = Math.random() < 0.5
+      ? road.top + road.height * 0.125
+      : road.top + road.height * 0.375;
+    oncomingCars.push({
+      screenX: LOW_W + 16,
+      worldY:  laneCenter - car.h / 2,
+      speed:   210 + Math.random() * 60,   // low-res px per second leftward
+      body:    col.body,
+      roof:    col.roof,
+    });
+    nextOncomingTime = gameTime + 1.2 + Math.random() * 2.0;
+  }
+
+  function updateOncomingCars(dt){
+    for (const c of oncomingCars) c.screenX -= c.speed * dt;
+    oncomingCars = oncomingCars.filter(c => c.screenX > -20);
+  }
+
+  function drawOncomingCars(){
+    const cw = Math.max(14, Math.floor(car.w / sx));
+    const ch = Math.max(9,  Math.floor(car.h / sy));
+    for (const c of oncomingCars){
+      const sx2 = Math.floor(c.screenX);
+      const sy2 = toLowY(yDraw(c.worldY));
+      drawCarSprite(sx2, sy2, cw, ch, c.body, c.roof, true);
+    }
+  }
+
+  // --- props ---
+  function drawPole(x, yTop){
+    g.globalAlpha = 0.85;
+    pxRect(x, yTop, 2, 26, "#0a0d20");
+    pxRect(x-2, yTop, 6, 2, "#0a0d20");
+    g.globalAlpha = 0.16;
+    pxRect(x-8, yTop+2, 18, 10, PAL.headlight);
+    g.globalAlpha = 1;
+  }
+  function drawLamp(x, yTop){
+    g.globalAlpha = 0.85;
+    pxRect(x, yTop, 2, 18, "#0a0d20");
+    pxRect(x-2, yTop, 6, 2, "#0a0d20");
+    g.globalAlpha = 0.18;
+    pxRect(x-6, yTop+2, 14, 8, PAL.headlight);
+    g.globalAlpha = 1;
+  }
+  function drawTree(x, yTop){
+    g.globalAlpha = 0.9;
+    pxRect(x+4, yTop+8, 2, 8, "#0a0d20");
+    pxRect(x, yTop, 10, 10, PAL.grass);
+    g.globalAlpha = 1;
+  }
+  function drawSign(x,yTop,text){
+    g.globalAlpha = 0.9;
+    pxRect(x+4, yTop+8, 2, 10, "#0a0d20");
+    pxRect(x, yTop, 12, 8, "#101a3a");
+    pxRect(x+2, yTop+2, 8, 2, PAL.dash);
+    pxText(text.slice(0,4), x+1, yTop+7, PAL.yellow, 8);
+    g.globalAlpha = 1;
+  }
+  function drawBillboard(x,yTop){
+    g.globalAlpha = 0.9;
+    pxRect(x, yTop, 18, 10, "#101a3a");
+    pxRect(x+6, yTop+10, 2, 10, "#0a0d20");
+    pxRect(x+10, yTop+10, 2, 10, "#0a0d20");
+    pxRect(x+2, yTop+3, 14, 2, PAL.yellow);
+    g.globalAlpha = 1;
+  }
+  function drawBuildingRow(x, yTop){
+    g.globalAlpha = 0.22;
+    for (let i=0;i<3;i++){
+      const w = 10 + i*2;
+      const h = 10 + (i*3);
+      pxRect(x+i*12, yTop-h, w, h, PAL.city);
+      // windows
+      g.globalAlpha = 0.18;
+      pxRect(x+i*12+2, yTop-h+2, 2, 2, PAL.headlight);
+      pxRect(x+i*12+6, yTop-h+6, 2, 2, PAL.headlight);
+      g.globalAlpha = 0.22;
+    }
+    g.globalAlpha = 1;
+  }
+  function drawHouse(x, yTop){
+    g.globalAlpha = 0.22;
+    pxRect(x, yTop, 18, 10, PAL.house);
+    pxRect(x+4, yTop-4, 10, 4, "#0a0d20");
+    g.globalAlpha = 0.25;
+    pxRect(x+4, yTop+3, 3, 3, PAL.headlight);
+    pxRect(x+11, yTop+3, 3, 3, PAL.headlight);
+    g.globalAlpha = 1;
+  }
+  function drawFence(x, yTop){
+    g.globalAlpha = 0.55;
+    for (let i=0;i<10;i++){
+      pxRect(x+i*3, yTop, 2, 6, "#0a0d20");
+    }
+    pxRect(x, yTop+2, 30, 2, "#0a0d20");
+    g.globalAlpha = 1;
+  }
+  function drawDriveway(x, yTop){
+    g.globalAlpha = 0.55;
+    pxRect(x, yTop, 18, 8, "#0b0f1f");
+    pxRect(x, yTop+6, 18, 2, "#101a3a");
+    g.globalAlpha = 1;
+  }
+  function drawPorch(x, yTop){
+    g.globalAlpha = 0.85;
+    pxRect(x, yTop, 18, 10, PAL.house);
+    g.globalAlpha = 0.25;
+    pxRect(x+14, yTop+2, 2, 2, PAL.headlight);
+    pxRect(x+14, yTop+5, 2, 2, PAL.headlight);
+    g.globalAlpha = 1;
+  }
+  function drawCrossStreet(x, rt, rh){
+    g.globalAlpha = 0.9;
+    pxRect(x, rt, 18, rh, "#1b2034");
+    g.globalAlpha = 1;
+  }
+  function drawCrosswalk(x, y){
+    g.globalAlpha = 0.95;
+    for (let i=0;i<10;i++) pxRect(x+i*4, y, 3, 10, PAL.dash);
+    g.globalAlpha = 1;
+  }
+  function drawParked(x,y){
+    g.globalAlpha = 0.85;
+    pxRect(x, y, 14, 6, PAL.teal);
+    pxRect(x+3, y-2, 8, 2, PAL.border);
+    g.globalAlpha = 1;
+  }
+  function drawOtherCar(x,y,color){
+    g.globalAlpha = 0.9;
+    pxRect(x,y,12,5,color);
+    pxRect(x+2,y-2,8,2,PAL.border);
+    pxRect(x-2,y+2,2,2,PAL.danger);
+    g.globalAlpha = 1;
+  }
+
+  function drawGroundByChunk(chunk, rt, rh){
+    if (chunk.ground === "sidewalk"){
+      g.globalAlpha = 0.9;
+      pxRect(chunk.drawX, rt-16, CHUNK_W, 16, PAL.sideWalk);
+      pxRect(chunk.drawX, rt+rh+3, CHUNK_W, 16, PAL.sideWalk);
+      g.globalAlpha = 1;
+    } else if (chunk.ground === "driveways"){
+      g.globalAlpha = 0.85;
+      pxRect(chunk.drawX, rt-16, CHUNK_W, 16, "#070a14");
+      pxRect(chunk.drawX, rt+rh+3, CHUNK_W, 16, "#070a14");
+      g.globalAlpha = 1;
+    } else { // grass
+      g.globalAlpha = 0.9;
+      pxRect(chunk.drawX, rt-16, CHUNK_W, 16, PAL.grass);
+      pxRect(chunk.drawX, rt+rh+3, CHUNK_W, 16, PAL.grass);
+      g.globalAlpha = 1;
+    }
+  }
+
+  function drawChunks(){
+    ensureChunks();
+
+    const camX = roadOffset / sx; // low-res movement
+    const rt = toLowY(yDraw(road.top));
+    const rh = Math.max(1, Math.floor(road.height / sy));
+
+    // draw each chunk around the road
+    for (const c of chunks){
+      const screenX = Math.floor(c.x - camX + LOW_W*0.35); // 0.35 keeps road centered-ish visually
+      c.drawX = screenX;
+
+      // only draw if visible
+      if (screenX < -CHUNK_W-20 || screenX > LOW_W+20) continue;
+
+      drawGroundByChunk(c, rt, rh);
+
+      for (const p of c.props){
+        if (p.t === "pole"){
+          const yTop = (p.side==="top") ? (rt-18) : (rt+rh+4);
+          drawPole(screenX+Math.floor(CHUNK_W*0.5), yTop);
+        } else if (p.t === "lamp"){
+          const yTop = (p.side==="top") ? (rt-18) : (rt+rh+4);
+          drawLamp(screenX+Math.floor(CHUNK_W*0.5), yTop);
+        } else if (p.t === "tree"){
+          const yTop = (p.side==="top") ? (rt-16) : (rt+rh+6);
+          drawTree(screenX+Math.floor(CHUNK_W*0.3), yTop);
+        } else if (p.t === "sign"){
+          const yTop = (p.side==="top") ? (rt-16) : (rt+rh+6);
+          drawSign(screenX+2, yTop, p.text||"SLOW");
+        } else if (p.t === "billboard"){
+          drawBillboard(screenX+6, rt-30);
+        } else if (p.t === "building_row"){
+          drawBuildingRow(screenX+2, rt-2);
+          drawBuildingRow(screenX+2, rt+rh+20);
+        } else if (p.t === "house"){
+          const yTop = (p.side==="top") ? (rt-14) : (rt+rh+8);
+          drawHouse(screenX+4, yTop);
+        } else if (p.t === "fence"){
+          const yTop = (p.side==="top") ? (rt-10) : (rt+rh+10);
+          drawFence(screenX+2, yTop);
+        } else if (p.t === "driveway"){
+          const yTop = (p.side==="top") ? (rt-8) : (rt+rh+10);
+          drawDriveway(screenX+6, yTop);
+        } else if (p.t === "porch"){
+          const yTop = (p.side==="top") ? (rt-14) : (rt+rh+8);
+          drawPorch(screenX+4, yTop);
+        } else if (p.t === "parked"){
+          const yTop = (p.side==="top") ? (rt+6) : (rt+rh-22);
+          drawParked(screenX+10, yTop);
+        } else if (p.t === "crossstreet"){
+          drawCrossStreet(screenX+10, rt, rh);
+        } else if (p.t === "crosswalk"){
+          drawCrosswalk(screenX+10, rt+rh-28);
+        } else if (p.t === "car_other"){
+          // other cars move slightly relative to you
+          const yTop = (p.lane==="top") ? (rt+8) : (rt+rh-22);
+          drawOtherCar(screenX + (p.dx||10), yTop, PAL.teal);
+        }
+      }
+    }
+  }
+
+  // ========= EVENT SETPIECES =========
+  // Each event has a fixed world-space X position based on its .at progress value.
+  // We scroll it just like road chunks, so you physically drive toward it.
+  // EVENT_WORLD_SCALE: how many low-res pixels the whole route spans
+  const EVENT_WORLD_SCALE = BASE_SPEED * TARGET_PLAY_SECONDS / sx; // total low-res distance
+
+  function eventWorldX(ev){
+    return ev.at * EVENT_WORLD_SCALE;
+  }
+
+  // screenX for an event: positive = ahead (to the right), negative = passed
+  function eventScreenX(ev){
+    const camX = roadOffset / sx;
+    // car is drawn at LOW_W*0.35, same anchor as chunks
+    return Math.floor(eventWorldX(ev) - camX + LOW_W * 0.35);
+  }
+
+  function drawEventSetpiece(t){
+    const rt = toLowY(yDraw(road.top));
+    const rh = Math.max(1, Math.floor(road.height / sy));
+    const cy = toLowY(yDraw(road.centerY));
+
+    // Draw every event that is close enough to be visible (approaching or active)
+    for (const ev of activeEvents){
+      const ex = eventScreenX(ev);
+      // only draw if on screen or just off the right edge
+      if (ex > LOW_W + 80 || ex < -80) continue;
+
+      switch(ev.id){
+        case "left_turn_yield": {
+          // intersection strip
+          g.globalAlpha = 0.92;
+          pxRect(ex - 10, rt, 28, rh, "#1b2034");
+          g.globalAlpha = 1;
+          // traffic light post
+          pxRect(ex - 18, rt + 10, 6, 18, PAL.border);
+          pxRect(ex - 16, rt + 17, 2, 3, PAL.yellow);
+          // turning car in top lane
+          drawOtherCar(ex + 8, cy - 14, PAL.teal);
+          // stop bar
+          g.globalAlpha = 0.8;
+          pxRect(ex - 14, rt + Math.floor(rh * 0.62), 6, 12, PAL.dash);
+          g.globalAlpha = 1;
+          break;
+        }
+        case "ped_crosswalk_rain": {
+          // rain curtain spanning from ex-60 to ex+60
+          g.globalAlpha = 0.25; g.fillStyle = PAL.dash;
+          for (let i = 0; i < 44; i++){
+            const rx = (ex - 60) + (i * 4 + fx.rainT * 70) % 120;
+            const ry = rt + (i * 6) % rh;
+            g.fillRect(rx, ry, 1, 4);
+          }
+          g.globalAlpha = 1;
+          // crosswalk
+          drawCrosswalk(ex - 4, rt + rh - 28);
+          // kid on bottom kerb
+          g.globalAlpha = 0.95;
+          pxRect(ex + 8, rt + rh - 38, 4, 4, PAL.dash);
+          pxRect(ex + 9, rt + rh - 34, 2, 6, PAL.dash);
+          pxRect(ex + 8, rt + rh - 28, 2, 4, PAL.dash);
+          pxRect(ex + 11, rt + rh - 28, 2, 4, PAL.dash);
+          g.globalAlpha = 1;
+          break;
+        }
+        case "emergency_vehicle": {
+          // ambulance approaches from behind — fixed behind the car (left of screen)
+          // but we still anchor it to the event world position for the shoulder/overlay
+          const flash = (Math.floor(t * 10) % 2) === 0;
+          // ambulance body — behind player so draw at left side, slides in
+          const ambX = Math.min(ex - LOW_W * 0.35 + 12, 40); // clamp so it stays visible behind car
+          g.globalAlpha = 0.95;
+          pxRect(ambX, cy + 6, 24, 10, PAL.white);
+          pxRect(ambX + 16, cy + 2, 8, 4, PAL.dash);
+          pxRect(ambX + 3, cy + 11, 16, 2, PAL.danger);
+          pxRect(ambX + 3, cy + 2, 4, 2, flash ? PAL.ok : "#3a3f55");
+          g.globalAlpha = 1;
+          // shoulder glow ahead showing where to pull over
+          g.globalAlpha = 0.12;
+          pxRect(ex - 40, rt + rh - 10, 80, 10, PAL.ok);
+          g.globalAlpha = 1;
+          break;
+        }
+        case "bike_blind_spot": {
+          // bike lane stripe running up to the turn point
+          g.globalAlpha = 0.9;
+          pxRect(ex - 80, rt + rh - 10, 120, 2, PAL.mint);
+          // cyclist just ahead
+          g.globalAlpha = 0.95;
+          pxRect(ex + 6, cy + 6, 12, 2, PAL.mint);
+          pxRect(ex + 9, cy, 4, 4, PAL.dash);
+          pxRect(ex + 10, cy + 4, 2, 6, PAL.dash);
+          pxRect(ex + 6, cy + 8, 4, 4, PAL.border);
+          pxRect(ex + 14, cy + 8, 4, 4, PAL.border);
+          g.globalAlpha = 1;
+          break;
+        }
+        case "wet_stopping_distance": {
+          // puddles leading up to a stop line
+          g.globalAlpha = 0.25; g.fillStyle = PAL.puddle;
+          for (let i = 0; i < 10; i++) g.fillRect(ex - 60 + i * 7, rt + 16 + (i % 3) * 7, 5, 3);
+          g.globalAlpha = 0.3; g.fillStyle = PAL.border;
+          for (let i = 0; i < 10; i++){
+            g.fillRect(ex - 60 + i * 7, cy + 14 + (i % 2), 4, 2);
+            g.fillRect(ex - 60 + i * 7, cy + 20 + (i % 2), 4, 2);
+          }
+          // stop line at the event point
+          g.globalAlpha = 0.95;
+          pxRect(ex, cy + 16, 3, 14, PAL.dash);
+          g.globalAlpha = 1;
+          break;
+        }
+        case "school_zone": {
+          // school building on top roadside
+          g.globalAlpha = 0.95;
+          pxRect(ex + 2, rt + 2, 34, 20, "#1c2450");
+          pxRect(ex + 2, rt - 1, 34, 3, "#141a3a");
+          g.globalAlpha = 0.25;
+          pxRect(ex + 8, rt + 8, 3, 3, PAL.headlight);
+          pxRect(ex + 15, rt + 8, 3, 3, PAL.headlight);
+          pxRect(ex + 22, rt + 8, 3, 3, PAL.headlight);
+          g.globalAlpha = 1;
+          // school sign + crosswalk
+          drawSign(ex - 22, rt + 18, "SCHL");
+          drawCrosswalk(ex, rt + rh - 28);
+          // bobbing kid
+          const bob = Math.floor(Math.sin(t * 2) * 1);
+          g.globalAlpha = 0.95;
+          pxRect(ex + 8, rt + rh - 38 + bob, 4, 4, PAL.dash);
+          pxRect(ex + 9, rt + rh - 34 + bob, 2, 6, PAL.dash);
+          pxRect(ex + 8, rt + rh - 28 + bob, 2, 4, PAL.dash);
+          pxRect(ex + 11, rt + rh - 28 + bob, 2, 4, PAL.dash);
+          g.globalAlpha = 1;
+          break;
+        }
+      }
+    }
+  }
+
+  // ========= GAMEPLAY =========
+  function getSpeed(){
+    let s = BASE_SPEED;
+
+    if (keys.has("Space")) s = BRAKE_SPEED;
+
+    // contextual: school zone slows (makes sense visually)
+    if (currentMode() === "school_zone") s *= 0.86;
+    return s;
+  }
+
+  function update(now, realDt){
+    if (gameFrozen) return;
+
+    // real time since start (used for run length)
+    elapsed = (now - startTime)/1000;
+
+    // gameTime ticks in real seconds for decision timeout
+    gameTime += realDt;
+
+    // stop forward motion during a decision so the scene freezes
+    const dtMove = deciding ? 0 : realDt;
+
+    statusEl.textContent = deciding ? "Q or E to choose" : "";
+
+    // move car forward only when not deciding
+    if (!deciding){
+      const speed = getSpeed();
+      roadOffset += speed * dtMove;
+    }
+
+    // steering (also frozen during decision so car stays put)
+    if (!deciding){
+      let targetVy = 0;
+      if (keys.has("ArrowUp")) targetVy -= car.maxVy;
+      if (keys.has("ArrowDown")) targetVy += car.maxVy;
+      car.vy += (targetVy - car.vy) * (realDt * 9);
+      car.y += car.vy * realDt;
+    }
+
+    // barriers + "bottom lane only"
+    const topBarrierY = road.top + 6;
+    const bottomBarrierY = road.top + road.height - 6 - car.h;
+    if (car.y < road.centerY + 4) barrierFail();
+    if (car.y <= topBarrierY || car.y >= bottomBarrierY) barrierFail();
+
+    spawnConeIfNeeded();
+    checkConeCollisions();
+    spawnOncomingIfNeeded();
+    updateOncomingCars(dtMove || realDt);
+
+    // event trigger — fire when the event object reaches just ahead of the car on screen
+    if (!deciding && eventIndex < activeEvents.length){
+      const nextEv = activeEvents[eventIndex];
+      const ex = eventScreenX(nextEv);
+      const carSX = toLowX(car.x);
+      if (ex <= carSX + 24){
+        startDecision(nextEv);
+      }
+    }
+
+    // decision timeout -> restart
+    if (deciding && (gameTime - decisionStartGameTime) > DECISION_GRACE_SECONDS){
+      decisionBar.style.display = "none";
+      deciding = false;
+
+      openResultOverlay({
+        title:"TOO LATE",
+        body:
+          "You waited too long to react.\n\nLate reactions are dangerous because stopping distance and decision time shrink fast at speed.\n\nScan early. Spot hazards before you reach them.",
+        tip:"Restart and try scanning earlier.",
+        imgSrc:TOO_LATE_IMG,
+        isWrong:true
+      });
+    }
+
+
+    // camera follow
+    const targetLaneY = road.centerY + (road.height/4) - (car.h/2);
+    const desiredShift = clamp((car.y - targetLaneY) * CAM_FOLLOW_STRENGTH, -CAM_MAX_SHIFT, CAM_MAX_SHIFT);
+    camY = lerp(camY, desiredShift, 0.12);
+  }
+
+  // ========= DRAW =========
+  function drawFrame(now, realDt){
+    const t = now/1000;
+    fx.rainT += realDt;
+
+    const seg = segmentForProgress(progress01());
+    const mode = currentMode();
+
+    drawSkyAndMood(t, seg);
+    drawChunks();
+    drawRoad();
+    drawCones();
+    drawOncomingCars();
+    drawEventSetpiece(t);
+    drawCar();
+
+    // HUD
+    drawMinimap();
+
+  }
+
+  function postProcess(){
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0,0,W,H);
+    ctx.drawImage(low, 0, 0, W, H);
+
+    // scanlines
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = "#000";
+    for (let y=0; y<H; y+=4) ctx.fillRect(0, y, W, 1);
+    ctx.globalAlpha = 1;
+
+    // vignette
+    const grad = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.25, W/2, H/2, Math.max(W,H)*0.80);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(1, "rgba(0,0,0,0.34)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // ========= LOOP =========
+  let last = performance.now();
+  function tick(now){
+    const realDt = Math.min(0.033, (now - last)/1000);
+    last = now;
+
+    update(now, realDt);
+
+    g.clearRect(0,0,LOW_W,LOW_H);
+    drawFrame(now, realDt);
+    postProcess();
+
+    requestAnimationFrame(tick);
+  }
+
+  // ========= START =========
+  initRun();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
